@@ -57,6 +57,26 @@ assert_env_value() {
         exit 1
     fi
 }
+assert_helm_secret_rejected() {
+    local field="$1"
+    local value="$2"
+    local expected="$3"
+    local scenario="$4"
+
+    if helm template codeapi "$TMP_DIR/chart" \
+        "${HELM_GATEWAY_ARGS[@]}" \
+        --set-string "$field=$value" \
+        --set executionManifest.privateKey=test \
+        --set executionManifest.publicKey=test \
+        >"$TMP_DIR/invalid-secret.yaml" 2>"$TMP_DIR/invalid-secret.log"; then
+        echo "$scenario must be rejected" >&2
+        exit 1
+    fi
+    if ! grep -Fq -- "$expected" "$TMP_DIR/invalid-secret.log"; then
+        echo "$scenario failed for an unexpected reason" >&2
+        exit 1
+    fi
+}
 
 assert_compose_mode() {
     local compose_file="$1"
@@ -199,6 +219,47 @@ cp "$ROOT/helm/codeapi/values.yaml" "$TMP_DIR/chart/values.yaml"
 cp -R "$ROOT/helm/codeapi/templates" "$TMP_DIR/chart/templates"
 awk '/^dependencies:/{exit} {print}' \
     "$ROOT/helm/codeapi/Chart.yaml" > "$TMP_DIR/chart/Chart.yaml"
+assert_helm_secret_rejected \
+    internalServiceAuth.token \
+    '' \
+    'internalServiceAuth.token must be at least 32 bytes' \
+    'an empty internal service token'
+assert_helm_secret_rejected \
+    internalServiceAuth.token \
+    short \
+    'internalServiceAuth.token must be at least 32 bytes' \
+    'a short internal service token'
+assert_helm_secret_rejected \
+    internalServiceAuth.token \
+    localdev-internal-service-token \
+    'internalServiceAuth.token must not use a shipped development value' \
+    'the shipped local internal service token'
+assert_helm_secret_rejected \
+    internalServiceAuth.token \
+    changeme-in-production \
+    'internalServiceAuth.token must not use a shipped development value' \
+    'the shipped historic internal service token'
+assert_helm_secret_rejected \
+    egressGrant.secret \
+    '' \
+    'egressGrant.secret must be at least 32 bytes' \
+    'an empty egress grant secret'
+assert_helm_secret_rejected \
+    egressGrant.secret \
+    short \
+    'egressGrant.secret must be at least 32 bytes' \
+    'a short egress grant secret'
+assert_helm_secret_rejected \
+    egressGrant.secret \
+    localdev-egress-grant-secret-change-me-32b \
+    'egressGrant.secret must not use a shipped development value' \
+    'the shipped local egress grant secret'
+assert_helm_secret_rejected \
+    egressGrant.secret \
+    changeme-egress-grant-secret-32-bytes-minimum \
+    'egressGrant.secret must not use a shipped development value' \
+    'the shipped historic egress grant secret'
+
 
 if helm template codeapi "$TMP_DIR/chart" \
     --set executionManifest.privateKey=test \
@@ -213,6 +274,23 @@ helm template codeapi "$TMP_DIR/chart" \
     --set executionManifest.privateKey=test \
     --set executionManifest.publicKey=test \
     > "$TMP_DIR/helm-image.yaml"
+checksum_count="$(grep -cE '^[[:space:]]+checksum/secrets:' "$TMP_DIR/helm-image.yaml" || true)"
+if [[ "$checksum_count" != 5 ]]; then
+    echo "expected five secret-consuming Deployment checksums, found $checksum_count" >&2
+    exit 1
+fi
+helm template codeapi "$TMP_DIR/chart" \
+    "${HELM_GATEWAY_ARGS[@]}" \
+    --set-string internalServiceAuth.token=test-internal-service-token-rotated-at-least-32-bytes \
+    --set executionManifest.privateKey=test \
+    --set executionManifest.publicKey=test \
+    > "$TMP_DIR/helm-rotated-secret.yaml"
+original_checksums="$(awk -F': ' '/checksum\\/secrets:/ { print $2 }' "$TMP_DIR/helm-image.yaml")"
+rotated_checksums="$(awk -F': ' '/checksum\\/secrets:/ { print $2 }' "$TMP_DIR/helm-rotated-secret.yaml")"
+if [[ "$original_checksums" == "$rotated_checksums" ]]; then
+    echo "rotating a Secret value must change consuming Deployment pod templates" >&2
+    exit 1
+fi
 
 assert_contains \
     "$TMP_DIR/helm-image.yaml" \

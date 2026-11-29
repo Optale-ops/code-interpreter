@@ -19,6 +19,8 @@ afterEach(() => {
     process.env[INTERNAL_SERVICE_TOKEN_ENV] = originalToken;
   }
 });
+const TEST_INTERNAL_TOKEN = 'test-internal-service-token-at-least-32-bytes';
+
 
 describe('internal service auth', () => {
   test('is disabled when no token is configured', () => {
@@ -28,22 +30,33 @@ describe('internal service auth', () => {
     expect(isAuthorizedInternalServiceRequest({})).toBe(true);
     expect(internalServiceHeaders()).toEqual({});
   });
+  test.each([
+    ['short', 'short'],
+    ['shipped local token', 'localdev-internal-service-token'],
+    ['historic token', 'changeme-in-production'],
+    ['whitespace', '   '],
+  ])('rejects %s configured internal token', (_label, token) => {
+    process.env[INTERNAL_SERVICE_TOKEN_ENV] = token;
+
+    expect(() => internalServiceAuthEnabled()).toThrow(INTERNAL_SERVICE_TOKEN_ENV);
+  });
+
 
   test('adds the configured token to outbound headers', () => {
-    process.env[INTERNAL_SERVICE_TOKEN_ENV] = 'secret-token';
+    process.env[INTERNAL_SERVICE_TOKEN_ENV] = TEST_INTERNAL_TOKEN;
 
     expect(internalServiceAuthEnabled()).toBe(true);
     expect(internalServiceHeaders({ Accept: 'application/json' })).toEqual({
       Accept: 'application/json',
-      [INTERNAL_SERVICE_TOKEN_HEADER]: 'secret-token',
+      [INTERNAL_SERVICE_TOKEN_HEADER]: TEST_INTERNAL_TOKEN,
     });
   });
 
   test('authorizes matching node-style headers only', () => {
-    process.env[INTERNAL_SERVICE_TOKEN_ENV] = 'secret-token';
+    process.env[INTERNAL_SERVICE_TOKEN_ENV] = TEST_INTERNAL_TOKEN;
 
     expect(isAuthorizedInternalServiceRequest({
-      [INTERNAL_SERVICE_TOKEN_HEADER.toLowerCase()]: 'secret-token',
+      [INTERNAL_SERVICE_TOKEN_HEADER.toLowerCase()]: TEST_INTERNAL_TOKEN,
     })).toBe(true);
     expect(isAuthorizedInternalServiceRequest({
       [INTERNAL_SERVICE_TOKEN_HEADER.toLowerCase()]: 'wrong-token',
@@ -52,9 +65,9 @@ describe('internal service auth', () => {
   });
 
   test('authorizes matching fetch headers only', () => {
-    process.env[INTERNAL_SERVICE_TOKEN_ENV] = 'secret-token';
+    process.env[INTERNAL_SERVICE_TOKEN_ENV] = TEST_INTERNAL_TOKEN;
 
-    const ok = new Headers({ [INTERNAL_SERVICE_TOKEN_HEADER]: 'secret-token' });
+    const ok = new Headers({ [INTERNAL_SERVICE_TOKEN_HEADER]: TEST_INTERNAL_TOKEN });
     const bad = new Headers({ [INTERNAL_SERVICE_TOKEN_HEADER]: 'wrong-token' });
 
     expect(isAuthorizedInternalServiceRequest(ok)).toBe(true);
@@ -62,12 +75,12 @@ describe('internal service auth', () => {
   });
 
   test('express middleware advances valid tokens', () => {
-    process.env[INTERNAL_SERVICE_TOKEN_ENV] = 'secret-token';
+    process.env[INTERNAL_SERVICE_TOKEN_ENV] = TEST_INTERNAL_TOKEN;
 
     let nextCalled = false;
 
     const req = {
-      headers: { [INTERNAL_SERVICE_TOKEN_HEADER.toLowerCase()]: 'secret-token' },
+      headers: { [INTERNAL_SERVICE_TOKEN_HEADER.toLowerCase()]: TEST_INTERNAL_TOKEN },
     } as Request;
     const res = {} as Response;
     const next: NextFunction = () => {
@@ -80,7 +93,7 @@ describe('internal service auth', () => {
   });
 
   test('express middleware rejects missing tokens', () => {
-    process.env[INTERNAL_SERVICE_TOKEN_ENV] = 'secret-token';
+    process.env[INTERNAL_SERVICE_TOKEN_ENV] = TEST_INTERNAL_TOKEN;
 
     let statusCode = 0;
     let body: unknown;
@@ -109,7 +122,7 @@ describe('internal service auth', () => {
   });
 
   test('express middleware rejects wrong tokens', () => {
-    process.env[INTERNAL_SERVICE_TOKEN_ENV] = 'secret-token';
+    process.env[INTERNAL_SERVICE_TOKEN_ENV] = TEST_INTERNAL_TOKEN;
 
     let statusCode = 0;
     let body: unknown;

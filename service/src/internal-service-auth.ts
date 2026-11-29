@@ -7,7 +7,19 @@ export const INTERNAL_SERVICE_TOKEN_HEADER = 'X-CodeAPI-Internal-Token';
 type HeaderRecord = Record<string, string | string[] | undefined>;
 
 function configuredToken(): string {
-  return (process.env[INTERNAL_SERVICE_TOKEN_ENV] ?? '').trim();
+  const rawToken = process.env[INTERNAL_SERVICE_TOKEN_ENV];
+  if (rawToken === undefined || rawToken === '') return '';
+  const token = rawToken.trim();
+  if (!token) {
+    throw new Error(`${INTERNAL_SERVICE_TOKEN_ENV} must not be empty`);
+  }
+  if (token === 'localdev-internal-service-token' || token === 'changeme-in-production') {
+    throw new Error(`${INTERNAL_SERVICE_TOKEN_ENV} must not use a shipped development value`);
+  }
+  if (Buffer.byteLength(token, 'utf8') < 32) {
+    throw new Error(`${INTERNAL_SERVICE_TOKEN_ENV} must be at least 32 bytes`);
+  }
+  return token;
 }
 
 export function internalServiceAuthEnabled(): boolean {

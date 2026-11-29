@@ -8,6 +8,12 @@ Helm templates use Go templating. Key concepts:
 - {{- ... }} - The dash suppresses whitespace
 - define/include - Create and use reusable snippets
 */}}
+{{/*
+Restart Secret consumers when any managed Secret value changes.
+*/}}
+{{- define "codeapi.secretsChecksum" -}}
+{{- include (print $.Template.BasePath "/secrets.yaml") . | sha256sum -}}
+{{- end }}
 
 {{/*
 Expand the name of the chart.
