@@ -31,6 +31,8 @@ jobs:
       - name: Block-root package delivery
         run: tests/block_root_package_delivery.sh
 
+      - name: Helm setup-local command contract
+        run: tests/helm_setup_local.sh
       - name: Hardened egress gateway compose contract
         run: tests/egress_gateway_compose.sh
 

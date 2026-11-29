@@ -3,7 +3,7 @@ import {
   env,
   lambdaMicrovmNumericConfigError,
 } from './config';
-import { INTERNAL_SERVICE_TOKEN_ENV } from './internal-service-auth';
+import { INTERNAL_SERVICE_TOKEN_ENV, internalServiceAuthEnabled } from './internal-service-auth';
 
 export class SecureStartupConfigError extends Error {
   constructor(message: string) {
@@ -57,6 +57,7 @@ const AWS_MANAGED_INTERNET_EGRESS_SUFFIX =
   ':aws:network-connector:aws-network-connector:INTERNET_EGRESS';
 
 export function validateApiHardenedConfig(): void {
+  internalServiceAuthEnabled();
   if (!env.HARDENED_SANDBOX_MODE) return;
   rejectValue('CODEAPI_EGRESS_GRANT_SECRET', process.env.CODEAPI_EGRESS_GRANT_SECRET);
   requireValue('EGRESS_GATEWAY_URL', env.EGRESS_GATEWAY_URL);
@@ -64,6 +65,7 @@ export function validateApiHardenedConfig(): void {
 }
 
 export function validateWorkerHardenedConfig(): void {
+  internalServiceAuthEnabled();
   if (!env.HARDENED_SANDBOX_MODE) return;
   rejectValue('CODEAPI_EGRESS_GRANT_SECRET', process.env.CODEAPI_EGRESS_GRANT_SECRET);
   rejectValue('CODEAPI_EXECUTION_MANIFEST_SECRET', process.env.CODEAPI_EXECUTION_MANIFEST_SECRET);
@@ -214,6 +216,7 @@ export function validateSandboxBackendPolicy(): void {
 }
 
 export function validateEgressGatewayHardenedConfig(): void {
+  internalServiceAuthEnabled();
   if (!env.HARDENED_SANDBOX_MODE) return;
   rejectValue('CODEAPI_SYNTHETIC_ACCESS_TOKEN', process.env.CODEAPI_SYNTHETIC_ACCESS_TOKEN);
   requireStrongSecret('CODEAPI_EGRESS_GRANT_SECRET', env.EGRESS_GRANT_SECRET);

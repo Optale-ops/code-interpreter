@@ -21,6 +21,7 @@ import { env } from './config';
 import logger from './logger';
 import { shutdownTelemetry, traceHttpRequest } from './telemetry';
 import { validateExecutionProfilePolicy } from './secure-startup';
+import { internalServiceAuthEnabled } from './internal-service-auth';
 import { configureExecutionProfileMetrics } from './metrics';
 
 const app = express();
@@ -55,6 +56,7 @@ app.use(requestErrorLogger);
 // Simplified startup for local development
 async function localStartup(): Promise<void> {
   logger.info('Starting local development server...');
+  internalServiceAuthEnabled();
   logger.info('⚠️  LOCAL MODE - No authentication required');
   validateExecutionProfilePolicy();
   configureExecutionProfileMetrics({

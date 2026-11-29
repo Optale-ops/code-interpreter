@@ -60,6 +60,25 @@ function restore(): void {
 afterEach(restore);
 
 describe('hardened sandbox-runner startup config', () => {
+  test.each([
+    ['short', 'short'],
+    ['local development token', 'localdev-internal-service-token'],
+    ['historic token', 'changeme-in-production'],
+    ['whitespace', '   '],
+  ])('rejects %s internal service tokens outside hardened mode', (_label, token) => {
+    config.hardened_sandbox_mode = false;
+    process.env.CODEAPI_INTERNAL_SERVICE_TOKEN = token;
+
+    expect(() => validateHardenedSandboxStartup()).toThrow('CODEAPI_INTERNAL_SERVICE_TOKEN');
+  });
+
+  test('accepts a strong internal service token outside hardened mode', () => {
+    config.hardened_sandbox_mode = false;
+    process.env.CODEAPI_INTERNAL_SERVICE_TOKEN = 'test-internal-service-token-at-least-32-bytes';
+
+    expect(() => validateHardenedSandboxStartup()).not.toThrow();
+  });
+
   test('accepts the gateway-only public-verifier configuration', () => {
     setValidHardenedConfig();
     expect(() => validateHardenedSandboxStartup()).not.toThrow();

@@ -22,6 +22,8 @@ spec:
       {{- include "codeapi.api.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      annotations:
+        checksum/secrets: {{ include "codeapi.secretsChecksum" . }}
       labels:
         {{- include "codeapi.api.selectorLabels" . | nindent 8 }}
     spec:

@@ -188,6 +188,18 @@ describe('execution profile policy', () => {
 });
 
 describe('hardened CodeAPI startup config', () => {
+  test.each([
+    'short',
+    'localdev-internal-service-token',
+    'changeme-in-production',
+  ])('rejects weak internal service tokens outside hardened mode: %s', (token) => {
+    env.HARDENED_SANDBOX_MODE = false;
+    process.env.CODEAPI_INTERNAL_SERVICE_TOKEN = token;
+
+    expect(() => validateApiHardenedConfig()).toThrow('CODEAPI_INTERNAL_SERVICE_TOKEN');
+    expect(() => validateWorkerHardenedConfig()).toThrow('CODEAPI_INTERNAL_SERVICE_TOKEN');
+  });
+
   test('rejects grant secrets in API and worker processes', () => {
     env.HARDENED_SANDBOX_MODE = true;
     env.EGRESS_GATEWAY_URL = 'http://egress-gateway:3190';

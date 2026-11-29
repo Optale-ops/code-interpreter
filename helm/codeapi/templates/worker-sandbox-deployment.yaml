@@ -118,6 +118,8 @@ spec:
       {{- include "codeapi.serviceWorker.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      annotations:
+        checksum/secrets: {{ include "codeapi.secretsChecksum" . }}
       labels:
         {{- include "codeapi.serviceWorker.selectorLabels" . | nindent 8 }}
     spec:

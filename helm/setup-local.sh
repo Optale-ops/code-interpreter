@@ -83,7 +83,7 @@ echo "Building codeapi-sandbox-runner..."
 docker build --target sandbox-runner -f api/Dockerfile -t codeapi-sandbox-runner:latest .
 
 echo "Building codeapi-egress-gateway..."
-docker build -f service/Dockerfile.egress-gateway -t codeapi-egress-gateway:latest .
+docker build --target production -f service/Dockerfile.egress-gateway -t codeapi-egress-gateway:latest .
 
 echo "Building codeapi-package-init..."
 docker build -f docker/Dockerfile.package-init -t codeapi-package-init:latest .
@@ -133,7 +133,7 @@ if helm status codeapi &> /dev/null; then
         --set-string "internalServiceAuth.token=$INTERNAL_SERVICE_TOKEN"
         --set-string "egressGrant.secret=$EGRESS_GRANT_SECRET"
     )
-    helm upgrade codeapi ./helm/codeapi --reuse-values -f ./helm/codeapi/values-local.yaml "${HELM_GATEWAY_CREDENTIALS[@]}"
+    helm upgrade codeapi ./helm/codeapi --reuse-values "${HELM_GATEWAY_CREDENTIALS[@]}"
 else
     echo "Installing new release..."
     INTERNAL_SERVICE_TOKEN="${CODEAPI_INTERNAL_SERVICE_TOKEN:-$(openssl rand -hex 32)}"
@@ -160,9 +160,18 @@ if kubectl get job -l app.kubernetes.io/component=package-init 2>/dev/null | gre
     kubectl wait --for=condition=complete job -l app.kubernetes.io/component=package-init --timeout=900s || true
 fi
 
-# Wait for pods to be ready
-echo "⏳ Waiting for pods to be ready..."
-kubectl wait --for=condition=available deployment -l app.kubernetes.io/instance=codeapi --timeout=300s
+# Wait for each Deployment's current rollout; selector-wide availability does not
+# prove that each Deployment has completed its latest revision.
+echo "⏳ Waiting for deployments to roll out..."
+mapfile -t DEPLOYMENTS < <(kubectl get deployments -l app.kubernetes.io/instance=codeapi -o name)
+if [ "${#DEPLOYMENTS[@]}" -eq 0 ]; then
+    echo "❌ No deployments found for the codeapi release" >&2
+    exit 1
+fi
+for deployment in "${DEPLOYMENTS[@]}"; do
+    echo "   Waiting for $deployment..."
+    kubectl rollout status "$deployment" --timeout=300s
+done
 echo ""
 
 # Show status

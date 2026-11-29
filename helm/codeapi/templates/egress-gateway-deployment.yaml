@@ -17,6 +17,8 @@ spec:
       {{- include "codeapi.egressGateway.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      annotations:
+        checksum/secrets: {{ include "codeapi.secretsChecksum" . }}
       labels:
         {{- include "codeapi.egressGateway.selectorLabels" . | nindent 8 }}
     spec:

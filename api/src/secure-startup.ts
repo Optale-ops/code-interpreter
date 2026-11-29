@@ -65,7 +65,23 @@ function forbiddenEnvNames(): string[] {
   return Array.from(new Set(forbidden)).sort();
 }
 
+function validateConfiguredInternalServiceToken(): void {
+  const rawToken = process.env.CODEAPI_INTERNAL_SERVICE_TOKEN;
+  if (rawToken === undefined || rawToken === '') return;
+  const token = rawToken.trim();
+  if (!token) {
+    throw new SandboxSecureStartupError('CODEAPI_INTERNAL_SERVICE_TOKEN must not be empty');
+  }
+  if (token === 'localdev-internal-service-token' || token === 'changeme-in-production') {
+    throw new SandboxSecureStartupError('CODEAPI_INTERNAL_SERVICE_TOKEN must not use a shipped development value');
+  }
+  if (Buffer.byteLength(token, 'utf8') < 32) {
+    throw new SandboxSecureStartupError('CODEAPI_INTERNAL_SERVICE_TOKEN must be at least 32 bytes');
+  }
+}
+
 export function validateHardenedSandboxStartup(): void {
+  validateConfiguredInternalServiceToken();
   if (!config.hardened_sandbox_mode) return;
 
   if (!config.egress_gateway_url.trim()) {

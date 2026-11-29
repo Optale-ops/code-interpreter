@@ -179,7 +179,7 @@ docker build -t codeapi-worker:latest -f service/Dockerfile.worker .
 docker build --target sandbox-runner -t codeapi-sandbox-runner:latest -f api/Dockerfile .
 docker build -t codeapi-file-server:latest -f service/Dockerfile --target production .
 docker build -t codeapi-tool-call-server:latest -f service/Dockerfile.tool-call-server --target production .
-docker build -t codeapi-egress-gateway:latest -f service/Dockerfile.egress-gateway .
+docker build --target production -t codeapi-egress-gateway:latest -f service/Dockerfile.egress-gateway .
 docker build -t codeapi-package-init:latest -f docker/Dockerfile.package-init .
 ```
 
@@ -298,8 +298,9 @@ helm upgrade codeapi ./helm/codeapi --reuse-values \
 
 ### Update After Code Changes
 
-Run the setup helper again. It rebuilds every local image, preserves the installed
-gateway credentials and Helm values, then restarts all CodeAPI deployments:
+Run the setup helper again. On upgrades it retains release values instead of
+reapplying `values-local.yaml`, preserves gateway credentials, rebuilds local
+images, restarts every CodeAPI Deployment, and waits for each rollout:
 
 ```bash
 ./helm/setup-local.sh minikube
